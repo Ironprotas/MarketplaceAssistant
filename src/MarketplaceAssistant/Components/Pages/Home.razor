@@ -1,0 +1,625 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@inject BriefService Briefs
+@inject BriefSession Session
+@inject RuntimeSecrets Secrets
+
+<PageTitle>Утренняя сводка</PageTitle>
+
+<div class="page-shell">
+    <header class="page-header">
+        <div>
+            <h1>Утренняя сводка магазина</h1>
+            <p class="lead-text">Проверьте товары с отклонениями, короткий текст для Telegram и отправьте его сами.</p>
+        </div>
+        @if (Session.Current is not null)
+        {
+            <div class="report-date">Отчёт за @Session.Current.Analysis.Totals.ReportDate.ToString("yyyy-MM-dd") · @Session.Current.DurationMs мс</div>
+        }
+    </header>
+
+    <section class="toolbar card-panel">
+        <button type="button" class="btn btn-primary" disabled="@Session.Busy" @onclick="RunDemoAsync">Запустить демо</button>
+        <label class="file-picker">
+            <span>CSV</span>
+            <InputFile OnChange="OnFileSelected" accept=".csv,text/csv" disabled="@Session.Busy" />
+        </label>
+        <button type="button" class="btn btn-outline-primary" disabled="@(Session.Busy || _uploadBytes is null)" @onclick="AnalyzeUploadAsync">Проанализировать</button>
+        @if (!string.IsNullOrWhiteSpace(Session.SelectedFileName))
+        {
+            <span class="file-name">@Session.SelectedFileName</span>
+        }
+        @if (Session.Busy)
+        {
+            <span class="busy-indicator" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="busy-text">@BusyText()</span>
+            </span>
+            @if (_analysisRunning)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelAnalysis">Отменить</button>
+            }
+        }
+    </section>
+
+    <section class="card-panel secrets-panel">
+        <h2>Ключи</h2>
+        <p class="hint">«Запустить демо» работает и с пустыми полями. Если для текущего CSV и промпта есть сохранённый ответ модели, показывается он. Иначе используются бизнес-правила. Имя модели нужно для живого запроса к LM Studio. Для Telegram достаточно токена: напишите боту любое сообщение и нажмите «Отправить в Telegram». Значения остаются только в памяти процесса и сбрасываются при остановке приложения. Из контейнера адрес localhost автоматически заменяется на host.docker.internal.</p>
+        <div class="secrets-grid">
+            <label>
+                Токен Telegram
+                <input type="password" autocomplete="off" value="@_botToken" @oninput="e => _botToken = ReadInput(e)" disabled="@Session.Busy" />
+            </label>
+            <label>
+                Chat ID
+                <input type="text" autocomplete="off" value="@_chatId" @oninput="e => _chatId = ReadInput(e)" disabled="@Session.Busy" />
+            </label>
+            <label>
+                Адрес модели
+                <input type="text" autocomplete="off" value="@_llmBaseUrl" @oninput="e => _llmBaseUrl = ReadInput(e)" disabled="@Session.Busy" />
+            </label>
+            <label>
+                Имя модели
+                <input type="text" autocomplete="off" value="@_llmModel" @oninput="e => _llmModel = ReadInput(e)" disabled="@Session.Busy" />
+            </label>
+            <label>
+                Ключ модели
+                <input type="password" autocomplete="off" value="@_llmApiKey" @oninput="e => _llmApiKey = ReadInput(e)" disabled="@Session.Busy" />
+            </label>
+        </div>
+        <div class="secrets-actions">
+            <button type="button" class="btn btn-primary" disabled="@Session.Busy" @onclick="ApplySecretsAsync">Применить ключи</button>
+            <button type="button" class="btn btn-outline-secondary" disabled="@Session.Busy" @onclick="ClearSecrets">Очистить</button>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_secretsMessage))
+        {
+            <p class="hint">@_secretsMessage</p>
+        }
+        <p class="secret-status">
+            Telegram: @(Briefs.TelegramConfigured ? "готов к отправке" : TelegramStatusText()).
+            Модель: @(Briefs.LlmConfigured ? "задана" : ModelStatusText()).
+            Ключ модели: @(Briefs.SecretStatus.LlmApiKeySet ? "задан" : "не задан").
+        </p>
+    </section>
+
+    @if (Session.Current is null && Session.Error is null && !Session.Busy)
+    {
+        <section class="card-panel empty-state">
+            <p>Нажмите «Запустить демо» или выберите CSV и нажмите «Проанализировать».</p>
+        </section>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Session.Error))
+    {
+        <section class="alert alert-danger" role="alert">@Session.Error</section>
+    }
+
+    @if (Session.Current is { } run)
+    {
+        var totals = run.Analysis.Totals;
+        <section class="kpi-grid">
+            <article class="kpi-card">
+                <div class="kpi-label">Выручка</div>
+                <div class="kpi-value">@DisplayFormat.MoneyPlain(totals.Revenue)</div>
+                <div class="kpi-sub">@DisplayFormat.SignedPercentOrNone(totals.RevenueChangePercent) ко вчера</div>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-label">Заказы</div>
+                <div class="kpi-value">@totals.Orders</div>
+                <div class="kpi-sub">@DisplayFormat.SignedPercentOrNone(totals.OrderChangePercent) ко вчера</div>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-label">Реклама</div>
+                <div class="kpi-value">@DisplayFormat.MoneyPlain(totals.AdSpend)</div>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-label">ДРР</div>
+                <div class="kpi-value">@DisplayFormat.PercentOrNone(totals.DrrPercent)</div>
+            </article>
+            <article class="kpi-card">
+                <div class="kpi-label">Результат после расходов</div>
+                <div class="kpi-value">@(totals.ResultKnown ? DisplayFormat.Money(totals.Result ?? 0) : "нет оценки")</div>
+            </article>
+        </section>
+
+        @if (totals.ProblemCount == 0)
+        {
+            <section class="alert alert-success">Сигналов нет. Все товары в пределах учебных порогов.</section>
+        }
+        else if (run.Analysis.Products.Any(product => product.Source == RecommendationSource.DemoSnapshot))
+        {
+            <section class="alert alert-info">Демо — сохранённый ответ AI. Используется ранее сохранённый ответ модели@(string.IsNullOrWhiteSpace(run.Recommendations.Model) ? "" : $" {run.Recommendations.Model}"). Это не генерация в реальном времени.</section>
+        }
+        else if (run.Demo && !string.IsNullOrWhiteSpace(run.Recommendations.FallbackReason))
+        {
+            <section class="alert alert-info">@run.Recommendations.FallbackReason</section>
+        }
+        else if (run.Recommendations.Source == "llm")
+        {
+            <section class="alert alert-success">Рекомендации получены от модели.</section>
+        }
+        else if (run.Recommendations.Source == "fallback")
+        {
+            <section class="alert alert-warning">Запрос к модели не выполнен. Резервный режим: @run.Recommendations.FallbackReason</section>
+        }
+
+        <p class="hint">Время выполнения: @run.DurationMs мс.</p>
+
+        <section class="card-panel">
+            <h2>Товары</h2>
+            <div class="table-scroll">
+                <table class="table table-sm align-middle products-table">
+                    <thead>
+                        <tr>
+                            <th>SKU и название</th>
+                            <th>Заказы и динамика</th>
+                            <th>ДРР</th>
+                            <th>Дни запаса</th>
+                            <th>Результат</th>
+                            <th>Статус и причины</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in run.Analysis.RankedAll)
+                        {
+                            <tr class="@RowClass(product)">
+                                <td>
+                                    <strong>@product.Sku</strong>
+                                    <div class="muted">@product.Name</div>
+                                </td>
+                                <td>
+                                    @product.Orders
+                                    <div class="muted">@DisplayFormat.SignedPercentOrNone(product.OrderChangePercent)</div>
+                                </td>
+                                <td>@DisplayFormat.PercentOrNone(product.DrrPercent)</td>
+                                <td>@DisplayFormat.DaysOrNone(product.StockDays)</td>
+                                <td>@DisplayFormat.MoneyOrNone(product.Result)</td>
+                                <td>
+                                    <span class="status-pill">@product.StatusText</span>
+                                    @if (product.Signals.Count > 0)
+                                    {
+                                        <ul class="reason-list">
+                                            @foreach (var signal in product.Signals)
+                                            {
+                                                <li>@signal.Reason</li>
+                                            }
+                                        </ul>
+                                        <div class="action-line">
+                                            @product.RecommendedActionText
+                                            <span class="source-pill">@SourceLabel(product, run)</span>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(product.RecommendationReason))
+                                        {
+                                            <div class="ai-reason">
+                                                <div class="ai-reason-label">@ReasonLabel(product)</div>
+                                                <div>@product.RecommendationReason</div>
+                                            </div>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card-panel">
+            <h2>Предпросмотр Telegram</h2>
+            <pre class="preview-text">@run.Message</pre>
+            @if (!string.IsNullOrWhiteSpace(run.ReportError))
+            {
+                <div class="alert alert-warning">@run.ReportError</div>
+            }
+            @if (!Briefs.TelegramConfigured)
+            {
+                <p class="hint">@(Briefs.TelegramSetupHint ?? "Отправка ждёт токен бота. Chat ID можно указать вручную или получить автоматически: напишите боту любое сообщение и нажмите «Отправить в Telegram».")</p>
+            }
+            @if (run.CanSaveDemoSnapshot)
+            {
+                <button type="button" class="btn btn-outline-primary" disabled="@Session.Busy" @onclick="SaveDemoAsync">Сохранить ответ модели для демо</button>
+            }
+            @if (!string.IsNullOrWhiteSpace(_saveMessage))
+            {
+                <p class="hint">@_saveMessage</p>
+            }
+            <button type="button" class="btn btn-success" disabled="@(!CanSend)" @onclick="SendAsync">Отправить в Telegram</button>
+            @if (!string.IsNullOrWhiteSpace(_deliveryStatus))
+            {
+                <p class="delivery-status">@_deliveryStatus</p>
+            }
+        </section>
+
+        <details class="card-panel diagnostics">
+            <summary>Диагностика</summary>
+            <dl>
+                <div><dt>Режим</dt><dd>@(run.Demo ? "демо" : "загруженный CSV")</dd></div>
+                <div><dt>Длительность обработки</dt><dd>@run.DurationMs мс</dd></div>
+                <div><dt>Время выполнения</dt><dd>@run.DurationMs мс</dd></div>
+                <div><dt>Источник рекомендаций</dt><dd>@RunSourceSummary(run)</dd></div>
+                <div><dt>Модель</dt><dd>@(run.Recommendations.Model ?? Briefs.LlmModel ?? "не задана")</dd></div>
+                <div><dt>Время ответа модели</dt><dd>@(run.Recommendations.LlmDurationMs is { } ms ? $"{ms} мс" : "нет данных")</dd></div>
+                <div><dt>Токены</dt><dd>@TokensText(run)</dd></div>
+                <div><dt>Причина резервного режима</dt><dd>@(run.Recommendations.FallbackReason ?? "нет")</dd></div>
+                <div><dt>Проблемных товаров</dt><dd>@run.Recommendations.ProblemCount</dd></div>
+                <div><dt>Передано модели</dt><dd>@run.Recommendations.SentToModelCount</dd></div>
+                <div><dt>Обработано правилами</dt><dd>@run.Recommendations.RulesCount</dd></div>
+                <div><dt>Получили Fallback</dt><dd>@run.Recommendations.FallbackCount</dd></div>
+                <div><dt>Запросов к LLM</dt><dd>@run.Recommendations.LlmRequestCount</dd></div>
+                <div><dt>Input tokens</dt><dd>@(run.Recommendations.Usage?.PromptTokens?.ToString() ?? "нет данных")</dd></div>
+                <div><dt>Output tokens</dt><dd>@(run.Recommendations.Usage?.CompletionTokens?.ToString() ?? "нет данных")</dd></div>
+                <div><dt>Total tokens</dt><dd>@(run.Recommendations.Usage?.TotalTokens?.ToString() ?? "нет данных")</dd></div>
+                <div><dt>Время запроса</dt><dd>@(run.Recommendations.LlmDurationMs is { } requestMs ? $"{requestMs} мс" : "нет данных")</dd></div>
+            </dl>
+        </details>
+    }
+</div>
+
+@implements IDisposable
+
+@code {
+    private byte[]? _uploadBytes;
+    private string? _deliveryStatus;
+    private string _botToken = "";
+    private string _chatId = "";
+    private string _llmBaseUrl = "http://localhost:1234/v1";
+    private string _llmModel = "";
+    private string _llmApiKey = "";
+    private string? _secretsMessage;
+    private string? _saveMessage;
+    private CancellationTokenSource? _analysisCts;
+    private bool _analysisRunning;
+    private long _elapsedMs;
+    private System.Diagnostics.Stopwatch? _elapsedWatch;
+
+    private bool CanSend =>
+        !Session.Busy &&
+        Session.Current is { SentSuccessfully: false } &&
+        (Briefs.TelegramTokenSet || !string.IsNullOrWhiteSpace(_botToken)) &&
+        string.IsNullOrWhiteSpace(Session.Error);
+
+    private async Task ApplySecretsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_botToken) &&
+            string.IsNullOrWhiteSpace(_chatId) &&
+            string.IsNullOrWhiteSpace(_llmBaseUrl) &&
+            string.IsNullOrWhiteSpace(_llmModel) &&
+            string.IsNullOrWhiteSpace(_llmApiKey))
+        {
+            _secretsMessage = "Введите хотя бы одно значение.";
+            return;
+        }
+
+        Session.Busy = true;
+        try
+        {
+            ApplyPendingSecrets();
+            await Briefs.EnsureTelegramChatIdAsync();
+            if (string.IsNullOrWhiteSpace(_chatId) && !string.IsNullOrWhiteSpace(Briefs.CurrentChatId))
+            {
+                _chatId = Briefs.CurrentChatId;
+            }
+
+            _secretsMessage = BuildApplyMessage();
+        }
+        finally
+        {
+            Session.Busy = false;
+        }
+    }
+
+    private void ApplyPendingSecrets()
+    {
+        if (!HasSecretInput())
+        {
+            return;
+        }
+
+        Secrets.Apply(_botToken, _chatId, _llmBaseUrl, _llmModel, _llmApiKey);
+    }
+
+    private bool HasSecretInput()
+    {
+        var url = _llmBaseUrl.Trim();
+        var urlIsDefault = string.Equals(url, "http://localhost:1234/v1", StringComparison.OrdinalIgnoreCase);
+        return !string.IsNullOrWhiteSpace(_botToken) ||
+               !string.IsNullOrWhiteSpace(_chatId) ||
+               !string.IsNullOrWhiteSpace(_llmModel) ||
+               !string.IsNullOrWhiteSpace(_llmApiKey) ||
+               (!urlIsDefault && !string.IsNullOrWhiteSpace(url));
+    }
+
+    private string BuildApplyMessage()
+    {
+        var parts = new List<string> { "Ключи приняты и останутся только до остановки приложения." };
+        if (!Briefs.TelegramConfigured)
+        {
+            parts.Add(TelegramStatusText() + ".");
+        }
+
+        if (!Briefs.LlmConfigured)
+        {
+            parts.Add(ModelStatusText() + ".");
+        }
+
+        return string.Join(" ", parts);
+    }
+
+    private string TelegramStatusText()
+    {
+        if (!Briefs.TelegramTokenSet && !Briefs.ChatIdSet)
+        {
+            return "не задан";
+        }
+
+        if (!Briefs.TelegramTokenSet)
+        {
+            return "нужен токен";
+        }
+
+        return string.IsNullOrWhiteSpace(Briefs.TelegramSetupHint)
+            ? "нужен Chat ID"
+            : Briefs.TelegramSetupHint;
+    }
+
+    private string ModelStatusText()
+    {
+        var status = Briefs.SecretStatus;
+        if (!status.LlmUrlSet && !status.LlmModelSet)
+        {
+            return "не задана";
+        }
+
+        if (!status.LlmUrlSet)
+        {
+            return "нужен адрес";
+        }
+
+        return "нужно имя";
+    }
+
+    private static string ReadInput(ChangeEventArgs args) => args.Value?.ToString() ?? "";
+
+    private void ClearSecrets()
+    {
+        Secrets.Clear();
+        _botToken = "";
+        _chatId = "";
+        _llmBaseUrl = "http://localhost:1234/v1";
+        _llmModel = "";
+        _llmApiKey = "";
+        _secretsMessage = "Ключи удалены из памяти.";
+    }
+
+    private async Task RunDemoAsync()
+    {
+        ApplyPendingSecrets();
+        await RunAsync(token => Briefs.AnalyzePreparedDemoAsync(token));
+    }
+
+    private async Task AnalyzeUploadAsync()
+    {
+        ApplyPendingSecrets();
+        if (_uploadBytes is null)
+        {
+            Session.Error = "Сначала выберите CSV-файл.";
+            Session.Current = null;
+            return;
+        }
+
+        var bytes = _uploadBytes;
+        await RunAsync(token =>
+        {
+            var stream = new MemoryStream(bytes, writable: false);
+            return Briefs.AnalyzeUploadAsync(stream, token);
+        });
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs args)
+    {
+        Session.Reset();
+        _uploadBytes = null;
+        _deliveryStatus = null;
+        _saveMessage = null;
+        var file = args.File;
+        Session.SelectedFileName = file.Name;
+
+        if (file.Size > BriefService.MaxUploadBytes)
+        {
+            Session.Error = "Файл больше 1 МБ. Выберите меньший CSV.";
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(BriefService.MaxUploadBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            _uploadBytes = memory.ToArray();
+        }
+        catch (Exception)
+        {
+            Session.Error = "Не удалось прочитать выбранный файл.";
+            _uploadBytes = null;
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        if (Session.Current is null || Session.Busy || Session.Current.SentSuccessfully)
+        {
+            return;
+        }
+
+        ApplyPendingSecrets();
+        Session.Busy = true;
+        try
+        {
+            await Briefs.EnsureTelegramChatIdAsync();
+            if (!Briefs.TelegramConfigured)
+            {
+                _deliveryStatus = Briefs.TelegramSetupHint ?? "Не удалось определить Chat ID. Напишите боту любое сообщение и повторите отправку.";
+                return;
+            }
+
+            var delivery = await Briefs.SendAsync(Session.Current);
+            _deliveryStatus = delivery.Ok == true
+                ? "Сообщение отправлено."
+                : delivery.Error ?? "Доставка не удалась. Можно повторить вручную.";
+        }
+        catch (Exception)
+        {
+            _deliveryStatus = "Доставка не удалась. Можно повторить вручную.";
+        }
+        finally
+        {
+            Session.Busy = false;
+        }
+    }
+
+    private async Task RunAsync(Func<CancellationToken, Task<BriefRun>> action)
+    {
+        if (Session.Busy)
+        {
+            return;
+        }
+
+        _analysisCts?.Dispose();
+        _analysisCts = new CancellationTokenSource();
+        Session.Busy = true;
+        _analysisRunning = true;
+        Session.Error = null;
+        Session.Current = null;
+        _deliveryStatus = null;
+        _saveMessage = null;
+        _elapsedMs = 0;
+        _elapsedWatch = System.Diagnostics.Stopwatch.StartNew();
+        var tick = TickElapsedAsync(_analysisCts.Token);
+        try
+        {
+            Session.Current = await action(_analysisCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Session.Error = "Анализ отменён.";
+            Session.Current = null;
+        }
+        catch (SalesDataException ex)
+        {
+            Session.Error = ex.Message;
+            Session.Current = null;
+        }
+        catch (Exception)
+        {
+            Session.Error = "Не удалось выполнить анализ. Проверьте файл и повторите попытку.";
+            Session.Current = null;
+        }
+        finally
+        {
+            _analysisRunning = false;
+            Session.Busy = false;
+            _elapsedWatch = null;
+            _analysisCts.Dispose();
+            _analysisCts = null;
+            try
+            {
+                await tick;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+    }
+
+    private void CancelAnalysis() => _analysisCts?.Cancel();
+
+    private async Task TickElapsedAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                _elapsedMs = _elapsedWatch?.ElapsedMilliseconds ?? _elapsedMs;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private string BusyText() =>
+        _analysisRunning
+            ? $"Считаем сводку… {_elapsedMs} мс"
+            : "Выполняется запрос…";
+
+    public void Dispose()
+    {
+        _analysisCts?.Cancel();
+        _analysisCts?.Dispose();
+    }
+
+    private static string RowClass(ProductAnalysis product) => product.StatusText switch
+    {
+        "Срочно" => "row-urgent",
+        "Проверить" => "row-check",
+        _ => "row-ok"
+    };
+
+    private async Task SaveDemoAsync()
+    {
+        if (Session.Current is null || Session.Busy)
+        {
+            return;
+        }
+
+        Session.Busy = true;
+        try
+        {
+            _saveMessage = Briefs.SaveDemoSnapshot(Session.Current);
+        }
+        catch (Exception)
+        {
+            _saveMessage = "Не удалось сохранить демонстрационный ответ модели.";
+        }
+        finally
+        {
+            Session.Busy = false;
+        }
+    }
+
+    private static string ReasonLabel(ProductAnalysis product) =>
+        product.Source is RecommendationSource.LiveLlm or RecommendationSource.DemoSnapshot
+            ? "Почему AI рекомендует это действие"
+            : "Почему выбрано это действие";
+
+    private static string SourceLabel(ProductAnalysis product, BriefRun run) => product.Source switch
+    {
+        RecommendationSource.LiveLlm => "AI — " + (run.Recommendations.Model ?? "модель"),
+        RecommendationSource.DemoSnapshot => "Демо — сохранённый ответ AI",
+        RecommendationSource.Fallback => "Резервный режим",
+        _ => "Бизнес-правила"
+    };
+
+    private static string RunSourceSummary(BriefRun run)
+    {
+        var labels = run.Analysis.Products
+            .Where(product => product.Signals.Count > 0)
+            .Select(product => SourceLabel(product, run))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return labels.Count == 0 ? "Бизнес-правила" : string.Join("; ", labels);
+    }
+
+    private static string TokensText(BriefRun run)
+    {
+        var usage = run.Recommendations.Usage;
+        if (usage?.TotalTokens is null && usage?.PromptTokens is null && usage?.CompletionTokens is null)
+        {
+            return "нет данных";
+        }
+
+        return $"вход {usage?.PromptTokens?.ToString() ?? "нет"}, выход {usage?.CompletionTokens?.ToString() ?? "нет"}, всего {usage?.TotalTokens?.ToString() ?? "нет"}";
+    }
+}

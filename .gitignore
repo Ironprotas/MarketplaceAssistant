@@ -1,0 +1,11 @@
+bin/
+obj/
+output/
+reports/
+.env
+.vs/
+.idea/
+*.user
+TestResults/
+*.log
+AUDIT.md

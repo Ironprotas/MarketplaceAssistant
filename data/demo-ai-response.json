@@ -1,0 +1,30 @@
+{
+  "model": "gemma-4-12b-obliterated",
+  "generatedAt": "2026-12-26T18:34:21Z",
+  "csvSha256": "267c38e708b8b882d5c6bf0b990f69669fe60950309edf382e3696b4dd39a1c2",
+  "promptVersion": "dd43ce737825a8a0e5bb65399b52a6f36c6e213713b550f34fb0e29a5b357db3",
+  "response": {
+    "items": [
+      {
+        "sku": "FIN-B2",
+        "action": "CHECK_CAMPAIGNS"
+      },
+      {
+        "sku": "FRM-08",
+        "action": "CHECK_AVAILABILITY"
+      },
+      {
+        "sku": "MUG-12",
+        "action": "CHECK_CAMPAIGNS"
+      },
+      {
+        "sku": "TWL-22",
+        "action": "PLAN_RESTOCK"
+      },
+      {
+        "sku": "VAS-03",
+        "action": "CHECK_ATTRIBUTION_AND_CARD"
+      }
+    ]
+  }
+}

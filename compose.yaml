@@ -1,0 +1,18 @@
+services:
+  marketplace-assistant:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Telegram__ChatId: ${TELEGRAM_CHAT_ID:-}
+      LLM__BaseUrl: ${LLM_BASE_URL:-}
+      LLM__Model: ${LLM_MODEL:-}
+      LLM__ApiKey: ${LLM_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - reports:/app/reports
+
+volumes:
+  reports:

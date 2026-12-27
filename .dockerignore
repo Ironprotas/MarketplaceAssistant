@@ -1,0 +1,11 @@
+**/.git
+**/.vs
+**/.idea
+**/bin
+**/obj
+**/output
+**/reports
+**/.env
+**/*.user
+**/TestResults
+AUDIT.md

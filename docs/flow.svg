@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="760" viewBox="0 0 980 760" role="img" aria-labelledby="title desc">
+  <title id="title">Схема обработки утренней сводки</title>
+  <desc id="desc">Менеджер запускает демо или загружает CSV. Код проверяет файл и считает сигналы. Для топ-5 модель может выбрать действие. При ошибке используются правила. Сводка сохраняется в JSON и уходит в Telegram только после нажатия кнопки.</desc>
+  <rect width="980" height="760" fill="#f7f4ee"/>
+  <text x="40" y="42" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#1f2a24">Утренняя сводка: поток обработки</text>
+  <text x="40" y="68" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#4d5a52">Расчёты и приоритеты делает код. Модель выбирает только первое действие.</text>
+
+  <rect x="40" y="100" width="200" height="70" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="140" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Демо или CSV</text>
+  <text x="140" y="150" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">кнопка или загрузка</text>
+
+  <rect x="280" y="100" width="200" height="70" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="380" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Проверка CSV</text>
+  <text x="380" y="150" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">поля, даты, дубли</text>
+
+  <rect x="520" y="100" width="200" height="70" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="620" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Анализ в C#</text>
+  <text x="620" y="150" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">сигналы и приоритет</text>
+
+  <rect x="760" y="100" width="180" height="70" rx="10" fill="#fff7e8" stroke="#b26a00" stroke-width="2"/>
+  <text x="850" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Ошибка CSV</text>
+  <text x="850" y="150" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">без сети и отправки</text>
+
+  <path d="M240 135 H280" stroke="#2f5d50" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M480 135 H520" stroke="#2f5d50" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M380 170 V210 H850 V170" stroke="#b26a00" stroke-width="2" fill="none"/>
+
+  <rect x="280" y="230" width="440" height="80" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="500" y="262" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Топ-5 проблемных SKU</text>
+  <text x="500" y="286" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">в модель уходят только SKU, сигналы и допустимые действия</text>
+
+  <path d="M620 170 V230" stroke="#2f5d50" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="80" y="360" width="250" height="90" rx="10" fill="#eef6f2" stroke="#2f5d50" stroke-width="2"/>
+  <text x="205" y="395" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">LLM chat/completions</text>
+  <text x="205" y="418" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">один запрос, таймаут 15 с</text>
+
+  <rect x="390" y="360" width="250" height="90" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="515" y="395" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Проверка JSON</text>
+  <text x="515" y="418" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">SKU, дубли, допустимость</text>
+
+  <rect x="700" y="360" width="240" height="90" rx="10" fill="#fff7e8" stroke="#b26a00" stroke-width="2"/>
+  <text x="820" y="392" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Резервный режим</text>
+  <text x="820" y="414" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">нет настроек, таймаут,</text>
+  <text x="820" y="432" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">битый или чужой ответ</text>
+
+  <path d="M400 310 V340 H205 V360" stroke="#2f5d50" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M330 405 H390" stroke="#2f5d50" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M640 405 H700" stroke="#b26a00" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M600 310 V340 H820 V360" stroke="#b26a00" stroke-width="2" fill="none" marker-end="url(#arrow-warn)"/>
+
+  <rect x="280" y="500" width="440" height="70" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="500" y="530" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Текст сводки один раз</text>
+  <text x="500" y="552" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">предпросмотр, JSON и отправка используют одну строку</text>
+
+  <path d="M515 450 V500" stroke="#2f5d50" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M820 450 V535 H720" stroke="#b26a00" stroke-width="2" fill="none" marker-end="url(#arrow-warn)"/>
+
+  <rect x="80" y="630" width="280" height="80" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="220" y="662" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">reports/brief-дата-runId.json</text>
+  <text x="220" y="684" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">сохраняется до отправки</text>
+
+  <rect x="400" y="630" width="220" height="80" rx="10" fill="#eef6f2" stroke="#2f5d50" stroke-width="2"/>
+  <text x="510" y="662" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Предпросмотр</text>
+  <text x="510" y="684" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">демо без Telegram</text>
+
+  <rect x="680" y="630" width="240" height="80" rx="10" fill="#ffffff" stroke="#2f5d50" stroke-width="2"/>
+  <text x="800" y="662" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2a24">Кнопка в Telegram</text>
+  <text x="800" y="684" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4d5a52">проверка HTTP и ok</text>
+
+  <path d="M400 570 V600 H220 V630" stroke="#2f5d50" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <path d="M510 570 V630" stroke="#2f5d50" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M620 570 V600 H800 V630" stroke="#2f5d50" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#2f5d50"/>
+    </marker>
+    <marker id="arrow-warn" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#b26a00"/>
+    </marker>
+  </defs>
+</svg>

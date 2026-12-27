@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/MarketplaceAssistant/MarketplaceAssistant.csproj" />
+  <Project Path="tests/MarketplaceAssistant.Tests/MarketplaceAssistant.Tests.csproj" />
+</Solution>
